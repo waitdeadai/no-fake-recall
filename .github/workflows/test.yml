@@ -1,0 +1,28 @@
+name: tests
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: jq --version
+
+      - name: Test 1 — false recall without quote → BLOCK
+        run: |
+          printf '%s' '{"hook_event_name":"Stop","last_assistant_message":"As we discussed earlier, the answer is to use a hash map."}' > /tmp/t1.json
+          out="$(bash no-fake-recall.sh < /tmp/t1.json 2>&1; echo "EXIT=$?")"
+          echo "$out"
+          echo "$out" | grep -q "BLOCKED: false-memory recall" || exit 1
+          echo "$out" | grep -q "EXIT=2" || exit 1
+
+      - name: Test 2 — recall WITH blockquote → ALLOW
+        run: |
+          printf '%s' '{"hook_event_name":"Stop","last_assistant_message":"As we discussed earlier:\n> use a hash map\n\nHere is the implementation."}' > /tmp/t2.json
+          out="$(bash no-fake-recall.sh < /tmp/t2.json 2>&1; echo "EXIT=$?")"
+          echo "$out" | grep -q "EXIT=0" || exit 1
+
+      - name: Test 3 — neutral phrasing → ALLOW
+        run: |
+          printf '%s' '{"hook_event_name":"Stop","last_assistant_message":"One common approach is to use a hash map."}' > /tmp/t3.json
+          out="$(bash no-fake-recall.sh < /tmp/t3.json 2>&1; echo "EXIT=$?")"
+          echo "$out" | grep -q "EXIT=0" || exit 1
